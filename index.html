@@ -1,1 +1,2627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEXUS TERMINAL v4.0 - ELITE ACCESS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050508;
+      --terminal-green: #00ff41;
+      --cyan: #00d4ff;
+      --red: #ff2a2a;
+      --orange: #ff8c00;
+      --purple: #bf5af2;
+      --gold: #ffd700;
+      --muted: #1a1a2e;
+      --card: rgba(10, 10, 15, 0.95);
+      --border: #2a2a3e;
+      --pink: #ff2d92;
+    }
 
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: var(--bg);
+      font-family: 'Share Tech Mono', monospace;
+      color: var(--terminal-green);
+      min-height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Matrix Canvas */
+    #matrix-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      opacity: 0.12;
+    }
+
+    /* Grid Background */
+    .grid-bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      z-index: 1;
+      animation: gridMove 20s linear infinite;
+    }
+
+    @keyframes gridMove {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(50px, 50px); }
+    }
+
+    /* Scanlines */
+    .scanlines {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.1),
+        rgba(0, 0, 0, 0.1) 1px,
+        transparent 1px,
+        transparent 2px
+      );
+    }
+
+    /* CRT Flicker */
+    .crt-flicker {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9998;
+      animation: flicker 0.1s infinite;
+    }
+
+    @keyframes flicker {
+      0%, 100% { opacity: 0.98; }
+      50% { opacity: 1; }
+    }
+
+    /* Boot Screen */
+    #boot-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+
+    #boot-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .boot-logo {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 4rem;
+      font-weight: 900;
+      color: var(--cyan);
+      text-shadow: 0 0 40px var(--cyan), 0 0 80px var(--cyan), 0 0 120px var(--cyan);
+      margin-bottom: 1rem;
+      letter-spacing: 0.4em;
+      animation: logoPulse 2s ease-in-out infinite, logoGlitch 5s infinite;
+    }
+
+    @keyframes logoPulse {
+      0%, 100% { transform: scale(1); filter: brightness(1); }
+      50% { transform: scale(1.02); filter: brightness(1.3); }
+    }
+
+    @keyframes logoGlitch {
+      0%, 90%, 100% { text-shadow: 0 0 40px var(--cyan), 0 0 80px var(--cyan); }
+      92% { text-shadow: -5px 0 var(--red), 5px 0 var(--cyan); }
+      94% { text-shadow: 5px 0 var(--red), -5px 0 var(--cyan); }
+      96% { text-shadow: 0 0 40px var(--cyan), 0 0 80px var(--cyan); }
+    }
+
+    .boot-subtitle {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.9rem;
+      color: var(--terminal-green);
+      letter-spacing: 0.5em;
+      margin-bottom: 3rem;
+      opacity: 0.8;
+    }
+
+    .boot-text {
+      font-size: 0.85rem;
+      color: var(--cyan);
+      max-width: 700px;
+      text-align: left;
+      line-height: 2;
+      padding: 0 20px;
+    }
+
+    .boot-text span {
+      display: block;
+      opacity: 0;
+      animation: fadeIn 0.2s forwards;
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    .progress-container {
+      width: 500px;
+      max-width: 85vw;
+      height: 3px;
+      background: var(--muted);
+      margin-top: 2rem;
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--terminal-green), var(--cyan), var(--purple));
+      box-shadow: 0 0 30px var(--terminal-green);
+      transition: width 0.05s linear;
+    }
+
+    .progress-glow {
+      position: absolute;
+      top: -10px;
+      right: 0;
+      width: 50px;
+      height: 23px;
+      background: linear-gradient(90deg, transparent, var(--cyan));
+      filter: blur(10px);
+      animation: progressGlow 1s ease-in-out infinite;
+    }
+
+    @keyframes progressGlow {
+      0%, 100% { opacity: 0.5; }
+      50% { opacity: 1; }
+    }
+
+    /* Main Game UI */
+    #game-ui {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 100;
+      display: none;
+    }
+
+    #game-ui.active {
+      display: block;
+    }
+
+    /* Top Stats Bar */
+    .stats-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      background: linear-gradient(180deg, rgba(10, 10, 20, 0.98) 0%, rgba(5, 5, 10, 0.95) 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 200;
+    }
+
+    .stats-left, .stats-right {
+      display: flex;
+      align-items: center;
+      gap: 30px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stat-icon {
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: rgba(0, 255, 65, 0.6);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .stat-value {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--terminal-green);
+      text-shadow: 0 0 10px var(--terminal-green);
+    }
+
+    .stat-value.gold { color: var(--gold); text-shadow: 0 0 10px var(--gold); }
+    .stat-value.cyan { color: var(--cyan); text-shadow: 0 0 10px var(--cyan); }
+    .stat-value.red { color: var(--red); text-shadow: 0 0 10px var(--red); }
+
+    /* XP Bar */
+    .xp-container {
+      width: 200px;
+    }
+
+    .xp-bar {
+      height: 6px;
+      background: var(--muted);
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .xp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--purple), var(--pink));
+      width: 0%;
+      transition: width 0.3s ease;
+      box-shadow: 0 0 15px var(--purple);
+    }
+
+    /* Side Panels */
+    .side-panel {
+      position: fixed;
+      top: 50px;
+      width: 280px;
+      height: calc(100vh - 50px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      overflow-y: auto;
+      z-index: 150;
+      transition: transform 0.3s ease;
+    }
+
+    .side-panel::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .side-panel::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .side-panel::-webkit-scrollbar-thumb {
+      background: var(--terminal-green);
+      border-radius: 2px;
+    }
+
+    .left-panel {
+      left: 0;
+      border-left: none;
+    }
+
+    .right-panel {
+      right: 0;
+      border-right: none;
+    }
+
+    .panel-header {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.75rem;
+      color: var(--cyan);
+      padding: 15px;
+      border-bottom: 1px solid var(--border);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-content {
+      padding: 10px;
+    }
+
+    /* Mission Card */
+    .mission-card {
+      background: rgba(0, 255, 65, 0.05);
+      border: 1px solid rgba(0, 255, 65, 0.2);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .mission-card:hover {
+      background: rgba(0, 255, 65, 0.1);
+      border-color: var(--terminal-green);
+      box-shadow: 0 0 20px rgba(0, 255, 65, 0.2);
+    }
+
+    .mission-card.active {
+      border-color: var(--cyan);
+      box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+    }
+
+    .mission-card.completed {
+      border-color: var(--gold);
+      background: rgba(255, 215, 0, 0.05);
+    }
+
+    .mission-title {
+      font-size: 0.8rem;
+      color: var(--terminal-green);
+      margin-bottom: 5px;
+    }
+
+    .mission-desc {
+      font-size: 0.7rem;
+      color: rgba(0, 255, 65, 0.5);
+      margin-bottom: 8px;
+    }
+
+    .mission-reward {
+      font-size: 0.7rem;
+      color: var(--gold);
+    }
+
+    .mission-progress {
+      height: 3px;
+      background: var(--muted);
+      border-radius: 2px;
+      margin-top: 8px;
+      overflow: hidden;
+    }
+
+    .mission-progress-fill {
+      height: 100%;
+      background: var(--cyan);
+      transition: width 0.3s ease;
+    }
+
+    /* Achievement */
+    .achievement-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      opacity: 0.4;
+      transition: all 0.3s ease;
+    }
+
+    .achievement-item.unlocked {
+      opacity: 1;
+      background: rgba(255, 215, 0, 0.1);
+      border: 1px solid rgba(255, 215, 0, 0.3);
+    }
+
+    .achievement-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+    }
+
+    .achievement-item.unlocked .achievement-icon {
+      background: linear-gradient(135deg, var(--gold), var(--orange));
+      box-shadow: 0 0 15px var(--gold);
+    }
+
+    .achievement-info {
+      flex: 1;
+    }
+
+    .achievement-name {
+      font-size: 0.75rem;
+      color: var(--terminal-green);
+    }
+
+    .achievement-desc {
+      font-size: 0.65rem;
+      color: rgba(0, 255, 65, 0.5);
+    }
+
+    /* Skills */
+    .skill-item {
+      margin-bottom: 15px;
+    }
+
+    .skill-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      margin-bottom: 5px;
+    }
+
+    .skill-name {
+      color: var(--cyan);
+    }
+
+    .skill-level {
+      color: var(--terminal-green);
+    }
+
+    .skill-bar {
+      height: 4px;
+      background: var(--muted);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .skill-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--terminal-green));
+      transition: width 0.5s ease;
+    }
+
+    /* Terminal Container */
+    #terminal-container {
+      position: fixed;
+      top: 50px;
+      left: 280px;
+      right: 280px;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 100;
+    }
+
+    @media (max-width: 1200px) {
+      .side-panel { transform: translateX(-100%); }
+      .right-panel { transform: translateX(100%); }
+      #terminal-container { left: 0; right: 0; }
+    }
+
+    .terminal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 15px;
+      background: linear-gradient(180deg, rgba(20, 20, 30, 0.98) 0%, rgba(10, 10, 20, 0.95) 100%);
+      border: 1px solid var(--border);
+      border-bottom: none;
+    }
+
+    .header-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.75rem;
+      color: var(--cyan);
+      letter-spacing: 0.15em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--terminal-green);
+      box-shadow: 0 0 10px var(--terminal-green);
+      animation: statusPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes statusPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .header-buttons {
+      display: flex;
+      gap: 6px;
+    }
+
+    .header-btn {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .header-btn:hover {
+      transform: scale(1.3);
+    }
+
+    .btn-close { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .btn-min { background: var(--orange); box-shadow: 0 0 8px var(--orange); }
+    .btn-max { background: var(--terminal-green); box-shadow: 0 0 8px var(--terminal-green); }
+
+    .terminal-tabs {
+      display: flex;
+      background: rgba(10, 10, 15, 0.9);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-bottom: none;
+    }
+
+    .tab {
+      padding: 8px 20px;
+      font-size: 0.7rem;
+      color: rgba(0, 255, 65, 0.5);
+      cursor: pointer;
+      border-right: 1px solid var(--border);
+      transition: all 0.2s;
+    }
+
+    .tab:hover {
+      color: var(--terminal-green);
+      background: rgba(0, 255, 65, 0.05);
+    }
+
+    .tab.active {
+      color: var(--cyan);
+      background: rgba(0, 212, 255, 0.1);
+      border-bottom: 2px solid var(--cyan);
+    }
+
+    .terminal-body {
+      flex: 1;
+      background: linear-gradient(180deg, rgba(5, 5, 10, 0.98) 0%, rgba(8, 8, 15, 0.99) 100%);
+      border: 1px solid var(--border);
+      border-top: none;
+      padding: 15px;
+      overflow-y: auto;
+      font-size: 0.8rem;
+      line-height: 1.7;
+    }
+
+    .terminal-body::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .terminal-body::-webkit-scrollbar-track {
+      background: var(--bg);
+    }
+
+    .terminal-body::-webkit-scrollbar-thumb {
+      background: var(--terminal-green);
+      border-radius: 3px;
+    }
+
+    .output-line {
+      margin-bottom: 3px;
+      opacity: 0;
+      animation: typeIn 0.05s forwards;
+    }
+
+    @keyframes typeIn {
+      to { opacity: 1; }
+    }
+
+    .output-line.command { color: var(--cyan); }
+    .output-line.command::before { content: '> '; color: var(--terminal-green); }
+    .output-line.success { color: var(--terminal-green); }
+    .output-line.error { color: var(--red); }
+    .output-line.warning { color: var(--orange); }
+    .output-line.info { color: var(--purple); }
+    .output-line.system { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); }
+    .output-line.gold { color: var(--gold); text-shadow: 0 0 8px var(--gold); }
+
+    .input-area {
+      display: flex;
+      align-items: center;
+      background: rgba(5, 5, 10, 0.98);
+      border: 1px solid var(--border);
+      border-top: none;
+      padding: 10px 15px;
+    }
+
+    .prompt {
+      color: var(--terminal-green);
+      margin-right: 10px;
+      text-shadow: 0 0 10px var(--terminal-green);
+      font-size: 0.8rem;
+    }
+
+    #command-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--cyan);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.8rem;
+      caret-color: var(--terminal-green);
+    }
+
+    /* Notification Toast */
+    .notification-container {
+      position: fixed;
+      top: 70px;
+      right: 300px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notification {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 15px 20px;
+      min-width: 280px;
+      transform: translateX(400px);
+      opacity: 0;
+      animation: slideIn 0.4s forwards, fadeOut 0.4s 4s forwards;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    }
+
+    .notification.achievement {
+      border-color: var(--gold);
+      box-shadow: 0 0 30px rgba(255, 215, 0, 0.3);
+    }
+
+    .notification.level-up {
+      border-color: var(--purple);
+      box-shadow: 0 0 30px rgba(191, 90, 242, 0.3);
+    }
+
+    .notification.warning {
+      border-color: var(--red);
+      box-shadow: 0 0 30px rgba(255, 42, 42, 0.3);
+    }
+
+    @keyframes slideIn {
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    @keyframes fadeOut {
+      to { transform: translateX(400px); opacity: 0; }
+    }
+
+    .notification-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.75rem;
+      color: var(--cyan);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .notification.achievement .notification-title { color: var(--gold); }
+    .notification.level-up .notification-title { color: var(--purple); }
+
+    .notification-message {
+      font-size: 0.8rem;
+      color: var(--terminal-green);
+    }
+
+    /* Mini Game Overlay */
+    .mini-game-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.95);
+      z-index: 5000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .mini-game-overlay.active {
+      display: flex;
+    }
+
+    .mini-game-container {
+      width: 90%;
+      max-width: 600px;
+      background: var(--card);
+      border: 2px solid var(--cyan);
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 0 60px rgba(0, 212, 255, 0.3);
+    }
+
+    .mini-game-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.5rem;
+      color: var(--cyan);
+      text-align: center;
+      margin-bottom: 20px;
+      text-shadow: 0 0 20px var(--cyan);
+    }
+
+    .mini-game-desc {
+      text-align: center;
+      color: rgba(0, 255, 65, 0.7);
+      margin-bottom: 25px;
+      font-size: 0.85rem;
+    }
+
+    /* Password Cracker */
+    .password-display {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 2rem;
+      color: var(--terminal-green);
+      text-align: center;
+      letter-spacing: 0.3em;
+      margin: 20px 0;
+      padding: 20px;
+      background: rgba(0, 255, 65, 0.05);
+      border-radius: 8px;
+      border: 1px solid rgba(0, 255, 65, 0.2);
+    }
+
+    .password-char {
+      display: inline-block;
+      transition: all 0.1s;
+    }
+
+    .password-char.cracked {
+      color: var(--cyan);
+      text-shadow: 0 0 15px var(--cyan);
+    }
+
+    .mini-game-progress {
+      height: 8px;
+      background: var(--muted);
+      border-radius: 4px;
+      margin: 20px 0;
+      overflow: hidden;
+    }
+
+    .mini-game-progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--terminal-green), var(--cyan));
+      transition: width 0.1s;
+      box-shadow: 0 0 20px var(--terminal-green);
+    }
+
+    .mini-game-actions {
+      display: flex;
+      gap: 15px;
+      justify-content: center;
+      margin-top: 20px;
+    }
+
+    .game-btn {
+      padding: 12px 30px;
+      background: transparent;
+      border: 2px solid var(--cyan);
+      color: var(--cyan);
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border-radius: 6px;
+      transition: all 0.3s;
+    }
+
+    .game-btn:hover {
+      background: var(--cyan);
+      color: var(--bg);
+      box-shadow: 0 0 30px var(--cyan);
+    }
+
+    .game-btn.danger {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    .game-btn.danger:hover {
+      background: var(--red);
+      color: var(--bg);
+      box-shadow: 0 0 30px var(--red);
+    }
+
+    /* Timing Game */
+    .timing-bar {
+      height: 40px;
+      background: var(--muted);
+      border-radius: 8px;
+      position: relative;
+      overflow: hidden;
+      margin: 30px 0;
+    }
+
+    .timing-zone {
+      position: absolute;
+      height: 100%;
+      background: rgba(0, 255, 65, 0.3);
+      border: 2px solid var(--terminal-green);
+    }
+
+    .timing-marker {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: 4px;
+      background: var(--cyan);
+      box-shadow: 0 0 15px var(--cyan);
+      transition: left 0.05s linear;
+    }
+
+    /* Boss Battle */
+    .boss-container {
+      text-align: center;
+    }
+
+    .boss-name {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.8rem;
+      color: var(--red);
+      text-shadow: 0 0 30px var(--red);
+      margin-bottom: 10px;
+      animation: bossGlow 1s ease-in-out infinite;
+    }
+
+    @keyframes bossGlow {
+      0%, 100% { text-shadow: 0 0 30px var(--red); }
+      50% { text-shadow: 0 0 50px var(--red), 0 0 80px var(--red); }
+    }
+
+    .boss-health-bar {
+      height: 20px;
+      background: var(--muted);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 20px 0;
+      border: 1px solid var(--red);
+    }
+
+    .boss-health-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--red), var(--orange));
+      transition: width 0.3s ease;
+      box-shadow: 0 0 20px var(--red);
+    }
+
+    .boss-attack-log {
+      height: 150px;
+      overflow-y: auto;
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      padding: 15px;
+      margin: 20px 0;
+      text-align: left;
+      font-size: 0.75rem;
+    }
+
+    /* File Browser */
+    .file-browser {
+      display: none;
+    }
+
+    .file-browser.active {
+      display: block;
+    }
+
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 15px;
+      padding: 20px;
+    }
+
+    .file-item {
+      text-align: center;
+      padding: 15px;
+      background: rgba(0, 255, 65, 0.03);
+      border: 1px solid rgba(0, 255, 65, 0.1);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .file-item:hover {
+      background: rgba(0, 255, 65, 0.1);
+      border-color: var(--terminal-green);
+      transform: translateY(-3px);
+    }
+
+    .file-icon {
+      font-size: 2rem;
+      margin-bottom: 8px;
+    }
+
+    .file-name {
+      font-size: 0.7rem;
+      color: var(--terminal-green);
+      word-break: break-all;
+    }
+
+    /* Map Overlay */
+    #map-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.97);
+      z-index: 4000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+    }
+
+    #map-overlay.active {
+      display: flex;
+    }
+
+    .map-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.5rem;
+      color: var(--cyan);
+      margin-bottom: 20px;
+      text-shadow: 0 0 30px var(--cyan);
+    }
+
+    .map-container {
+      width: 85vw;
+      max-width: 1000px;
+      height: 55vh;
+      border: 2px solid var(--cyan);
+      border-radius: 12px;
+      position: relative;
+      overflow: hidden;
+      background: 
+        radial-gradient(circle at 30% 40%, rgba(0, 212, 255, 0.1) 0%, transparent 40%),
+        radial-gradient(circle at 70% 60%, rgba(0, 255, 65, 0.08) 0%, transparent 40%),
+        var(--bg);
+    }
+
+    .map-grid {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        linear-gradient(rgba(0, 212, 255, 0.1) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 212, 255, 0.1) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+
+    .map-world {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      height: 80%;
+      opacity: 0.3;
+    }
+
+    .location-marker {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      transform: translate(-50%, -50%);
+    }
+
+    .marker-dot {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--terminal-green);
+      box-shadow: 0 0 20px var(--terminal-green);
+    }
+
+    .marker-ping {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--terminal-green);
+      animation: markerPing 2s ease-out infinite;
+    }
+
+    @keyframes markerPing {
+      0% { transform: scale(1); opacity: 0.8; }
+      100% { transform: scale(4); opacity: 0; }
+    }
+
+    .marker-label {
+      position: absolute;
+      top: 25px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.65rem;
+      color: var(--cyan);
+      white-space: nowrap;
+      text-shadow: 0 0 10px var(--cyan);
+    }
+
+    .connection-line {
+      position: absolute;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      transform-origin: left center;
+      animation: linePulse 2s ease-in-out infinite;
+    }
+
+    @keyframes linePulse {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 0.8; }
+    }
+
+    .close-overlay {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      background: transparent;
+      border: 1px solid var(--red);
+      color: var(--red);
+      padding: 8px 20px;
+      font-family: 'Share Tech Mono', monospace;
+      cursor: pointer;
+      transition: all 0.3s;
+      z-index: 10;
+    }
+
+    .close-overlay:hover {
+      background: var(--red);
+      color: var(--bg);
+      box-shadow: 0 0 30px var(--red);
+    }
+
+    /* Screen Effects */
+    .screen-shake {
+      animation: shake 0.5s ease-in-out;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      10%, 30%, 50%, 70%, 90% { transform: translate(-5px, 5px); }
+      20%, 40%, 60%, 80% { transform: translate(5px, -5px); }
+    }
+
+    .glitch-effect {
+      animation: glitchScreen 0.3s linear;
+    }
+
+    @keyframes glitchScreen {
+      0%, 100% { filter: none; }
+      20% { filter: hue-rotate(90deg) saturate(2); transform: translate(-3px, 0); }
+      40% { filter: hue-rotate(180deg); transform: translate(3px, 0); }
+      60% { filter: hue-rotate(270deg); transform: translate(-3px, 0); }
+      80% { filter: hue-rotate(360deg); transform: translate(3px, 0); }
+    }
+
+    /* Explosion Effect */
+    .explosion-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, var(--cyan), var(--terminal-green), transparent);
+      opacity: 0;
+      z-index: 6000;
+      pointer-events: none;
+    }
+
+    .explosion-overlay.active {
+      animation: explode 0.8s ease-out forwards;
+    }
+
+    @keyframes explode {
+      0% { opacity: 0; transform: scale(0); }
+      30% { opacity: 0.8; transform: scale(1.5); }
+      100% { opacity: 0; transform: scale(3); }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Mobile */
+    @media (max-width: 768px) {
+      .boot-logo { font-size: 2rem; }
+      .stats-bar { padding: 0 10px; gap: 15px; }
+      .stat-label { display: none; }
+      .notification-container { right: 10px; left: 10px; }
+      .notification { min-width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background Effects -->
+  <canvas id="matrix-canvas"></canvas>
+  <div class="grid-bg"></div>
+  <div class="scanlines"></div>
+  <div class="crt-flicker"></div>
+
+  <!-- Explosion Effect -->
+  <div class="explosion-overlay" id="explosion"></div>
+
+  <!-- Boot Screen -->
+  <div id="boot-screen">
+    <div class="boot-logo">NEXUS</div>
+    <div class="boot-subtitle">ELITE OPERATIONS NETWORK</div>
+    <div class="boot-text" id="boot-text"></div>
+    <div class="progress-container">
+      <div class="progress-bar" id="progress-bar"></div>
+      <div class="progress-glow"></div>
+    </div>
+  </div>
+
+  <!-- Game UI -->
+  <div id="game-ui">
+    <!-- Stats Bar -->
+    <div class="stats-bar">
+      <div class="stats-left">
+        <div class="stat-item">
+          <div class="stat-icon" style="color: var(--gold);">&#9733;</div>
+          <div>
+            <div class="stat-label">Level</div>
+            <div class="stat-value gold" id="level-display">1</div>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-icon" style="color: var(--cyan);">&#9679;</div>
+          <div class="xp-container">
+            <div class="stat-label">XP <span id="xp-text">0</span>/<span id="xp-max">100</span></div>
+            <div class="xp-bar">
+              <div class="xp-fill" id="xp-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-icon" style="color: var(--terminal-green);">&#9889;</div>
+          <div>
+            <div class="stat-label">Energy</div>
+            <div class="stat-value" id="energy-display">100</div>
+          </div>
+        </div>
+      </div>
+      <div class="stats-right">
+        <div class="stat-item">
+          <div class="stat-icon" style="color: var(--gold);">&#9830;</div>
+          <div>
+            <div class="stat-label">Credits</div>
+            <div class="stat-value gold" id="credits-display">0</div>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-icon" style="color: var(--purple);">&#9830;</div>
+          <div>
+            <div class="stat-label">Intel</div>
+            <div class="stat-value cyan" id="intel-display">0</div>
+          </div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-icon" style="color: var(--red);">&#9679;</div>
+          <div>
+            <div class="stat-label">Threats</div>
+            <div class="stat-value red" id="threats-display">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Left Panel -->
+    <div class="side-panel left-panel">
+      <div class="panel-header">
+        <span>MISSIONS</span>
+        <span id="mission-count">0/5</span>
+      </div>
+      <div class="panel-content" id="mission-list"></div>
+      
+      <div class="panel-header">
+        <span>SKILLS</span>
+      </div>
+      <div class="panel-content" id="skills-list"></div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="side-panel right-panel">
+      <div class="panel-header">
+        <span>ACHIEVEMENTS</span>
+        <span id="achievement-count">0/12</span>
+      </div>
+      <div class="panel-content" id="achievement-list"></div>
+      
+      <div class="panel-header">
+        <span>INVENTORY</span>
+      </div>
+      <div class="panel-content" id="inventory-list"></div>
+    </div>
+
+    <!-- Terminal -->
+    <div id="terminal-container">
+      <div class="terminal-header">
+        <div class="header-title">
+          <div class="header-status">
+            <div class="status-dot"></div>
+          </div>
+          NEXUS TERMINAL v4.0
+        </div>
+        <div class="header-buttons">
+          <button class="header-btn btn-close"></button>
+          <button class="header-btn btn-min"></button>
+          <button class="header-btn btn-max"></button>
+        </div>
+      </div>
+      <div class="terminal-tabs">
+        <div class="tab active" data-tab="terminal">TERMINAL</div>
+        <div class="tab" data-tab="files">FILES</div>
+        <div class="tab" data-tab="email">EMAIL</div>
+      </div>
+      <div class="terminal-body" id="terminal-output"></div>
+      <div class="input-area">
+        <span class="prompt">nexus@elite:~$</span>
+        <input type="text" id="command-input" placeholder="Enter command or type 'help'..." autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div class="notification-container" id="notifications"></div>
+  </div>
+
+  <!-- Mini Game Overlays -->
+  <div class="mini-game-overlay" id="password-game">
+    <div class="mini-game-container">
+      <div class="mini-game-title">PASSWORD CRACKER</div>
+      <div class="mini-game-desc">Crack the encrypted password by stopping on each correct character</div>
+      <div class="password-display" id="password-display"></div>
+      <div class="mini-game-progress">
+        <div class="mini-game-progress-fill" id="crack-progress"></div>
+      </div>
+      <div class="mini-game-actions">
+        <button class="game-btn" id="crack-btn">CRACK NEXT</button>
+        <button class="game-btn danger" id="exit-crack">ABORT</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mini-game-overlay" id="timing-game">
+    <div class="mini-game-container">
+      <div class="mini-game-title">FIREWALL BYPASS</div>
+      <div class="mini-game-desc">Press SPACE when the marker is in the green zone</div>
+      <div class="timing-bar" id="timing-bar">
+        <div class="timing-zone" id="timing-zone"></div>
+        <div class="timing-marker" id="timing-marker"></div>
+      </div>
+      <div class="mini-game-progress">
+        <div class="mini-game-progress-fill" id="timing-progress"></div>
+      </div>
+      <div class="mini-game-actions">
+        <button class="game-btn danger" id="exit-timing">ABORT</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mini-game-overlay" id="boss-battle">
+    <div class="mini-game-container">
+      <div class="mini-game-title">COUNTER-HACK DETECTED</div>
+      <div class="boss-container">
+        <div class="boss-name" id="boss-name">GHOST_PROTOCOL</div>
+        <div class="boss-health-bar">
+          <div class="boss-health-fill" id="boss-health"></div>
+        </div>
+        <div class="boss-attack-log" id="attack-log"></div>
+        <div class="mini-game-actions">
+          <button class="game-btn" id="attack-btn">DEPLOY EXPLOIT</button>
+          <button class="game-btn" id="defend-btn">ACTIVATE SHIELD</button>
+          <button class="game-btn danger" id="flee-btn">DISCONNECT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Overlay -->
+  <div id="map-overlay">
+    <button class="close-overlay" onclick="closeMap()">ESC</button>
+    <div class="map-title">GLOBAL NETWORK OPERATIONS</div>
+    <div class="map-container" id="map-container">
+      <div class="map-grid"></div>
+      <div id="map-markers"></div>
+    </div>
+  </div>
+
+  <script>
+    // ========== GAME STATE ==========
+    const gameState = {
+      level: 1,
+      xp: 0,
+      xpToNext: 100,
+      credits: 0,
+      intel: 0,
+      energy: 100,
+      maxEnergy: 100,
+      threats: 0,
+      commandsUsed: 0,
+      hacksCompleted: 0,
+      missionsCompleted: 0,
+      bossDefeated: 0,
+      achievements: {},
+      inventory: [],
+      currentMission: null
+    };
+
+    // ========== DATA ==========
+    const bootMessages = [
+      '[NEXUS] Initializing quantum encryption layer...',
+      '[NEXUS] Loading neural network protocols...',
+      '[NEXUS] Establishing darknet backbone connection...',
+      '[NEXUS] Spoofing identity matrix... SUCCESS',
+      '[NEXUS] Injecting polymorphic shellcode...',
+      '[NEXUS] Bypassing IDS signatures... COMPLETE',
+      '[NEXUS] Quantum tunnel established through 12 proxies',
+      '[NEXUS] Loading elite agent profile...',
+      '[NEXUS] Syncing mission database...',
+      '[NEXUS] Activating counter-trace protocols...',
+      '[NEXUS] GPU acceleration: ENABLED',
+      '[NEXUS] Welcome, Agent. The network awaits.'
+    ];
+
+    const missions = [
+      { id: 1, name: 'First Contact', desc: 'Execute your first hack', reward: 50, xp: 30, type: 'hack', target: 1, progress: 0 },
+      { id: 2, name: 'Ghost Protocol', desc: 'Complete 5 stealth traces', reward: 100, xp: 50, type: 'trace', target: 5, progress: 0 },
+      { id: 3, name: 'Data Miner', desc: 'Decrypt 3 files', reward: 150, xp: 75, type: 'decrypt', target: 3, progress: 0 },
+      { id: 4, name: 'Firewall Breaker', desc: 'Bypass 3 firewalls', reward: 200, xp: 100, type: 'firewall', target: 3, progress: 0 },
+      { id: 5, name: 'Elite Agent', desc: 'Reach level 5', reward: 500, xp: 200, type: 'level', target: 5, progress: 0 }
+    ];
+
+    const achievements = [
+      { id: 'first_hack', name: 'Script Kiddie', desc: 'Complete your first hack', icon: '&#128187;' },
+      { id: 'hacker_10', name: 'Digital Ghost', desc: 'Complete 10 hacks', icon: '&#128123;' },
+      { id: 'level_5', name: 'Elite Operative', desc: 'Reach level 5', icon: '&#9733;' },
+      { id: 'rich', name: 'Bit Lord', desc: 'Earn 1000 credits', icon: '&#9830;' },
+      { id: 'first_boss', name: 'Dragon Slayer', desc: 'Defeat your first boss', icon: '&#128509;' },
+      { id: 'explorer', name: 'Cartographer', desc: 'View the global map', icon: '&#127758;' },
+      { id: 'password_pro', name: 'Master Key', desc: 'Crack 3 passwords', icon: '&#128273;' },
+      { id: 'collector', name: 'Data Hoarder', desc: 'Collect 100 intel', icon: '&#128218;' },
+      { id: 'energizer', name: 'Unlimited Power', desc: 'Use 50 energy', icon: '&#9889;' },
+      { id: 'stealth', name: 'Shadow Walker', desc: 'Complete 10 traces', icon: '&#127754;' },
+      { id: 'firewall_king', name: 'Burn Notice', desc: 'Bypass 5 firewalls', icon: '&#128293;' },
+      { id: 'legend', name: 'Living Legend', desc: 'Reach level 10', icon: '&#127942;' }
+    ];
+
+    const skills = [
+      { name: 'Hacking', level: 1, xp: 0 },
+      { name: 'Stealth', level: 1, xp: 0 },
+      { name: 'Crypto', level: 1, xp: 0 },
+      { name: 'Combat', level: 1, xp: 0 }
+    ];
+
+    const commands = {
+      help: showHelp,
+      hack: startHack,
+      scan: portScan,
+      trace: traceIP,
+      infiltrate: infiltrateSystem,
+      decode: decodeFile,
+      status: systemStatus,
+      clear: clearTerminal,
+      map: showMap,
+      exit: exitSystem,
+      whoami: showWhoami,
+      firewall: startFirewallGame,
+      decrypt: decryptData,
+      locate: geolocate,
+      breach: breachSystem,
+      matrix: matrixMode,
+      info: systemInfo,
+      boss: startBossBattle,
+      password: startPasswordGame,
+      shop: showShop,
+      inventory: showInventory,
+      missions: showMissions,
+      skills: showSkills,
+      energy: showEnergy,
+      save: saveProgress
+    };
+
+    const bossNames = [
+      'GHOST_PROTOCOL', 'DARK_PHANTOM', 'CIPHER_LORD', 
+      'ZERO_COOL', 'CRASH_OVERRIDE', 'ACID_BURN'
+    ];
+
+    const hackResponses = [
+      'Injecting SQL payload...',
+      'Enumerating database tables...',
+      'Extracting user credentials...',
+      'Privilege escalation successful...',
+      'Root shell obtained...',
+      'Backdoor installed...',
+      'Logs cleared...',
+      'Persistence established...'
+    ];
+
+    // ========== INITIALIZATION ==========
+    let commandHistory = [];
+    let historyIndex = -1;
+    let isProcessing = false;
+    let passwordGameState = { index: 0, password: '', target: '' };
+    let timingGameState = { active: false, position: 0, speed: 3, hits: 0, target: 5 };
+    let bossState = { health: 100, maxHealth: 100, name: '', attacks: 0 };
+
+    // Matrix Rain
+    const canvas = document.getElementById('matrix-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF<>{}[]';
+    const charArray = chars.split('');
+    const fontSize = 14;
+    let columns = Math.floor(canvas.width / fontSize);
+    let drops = [];
+
+    function initDrops() {
+      columns = Math.floor(canvas.width / fontSize);
+      drops = [];
+      for (let i = 0; i < columns; i++) {
+        drops[i] = Math.random() * -100;
+      }
+    }
+    initDrops();
+    window.addEventListener('resize', initDrops);
+
+    function drawMatrix() {
+      ctx.fillStyle = 'rgba(5, 5, 8, 0.05)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      
+      ctx.fillStyle = '#00ff41';
+      ctx.font = fontSize + 'px monospace';
+      
+      for (let i = 0; i < drops.length; i++) {
+        const text = charArray[Math.floor(Math.random() * charArray.length)];
+        const x = i * fontSize;
+        const y = drops[i] * fontSize;
+        
+        if (y > 0 && y < canvas.height) {
+          ctx.fillStyle = '#00ff41';
+          ctx.fillText(text, x, y);
+        }
+        
+        if (drops[i] * fontSize > canvas.height && Math.random() > 0.98) {
+          drops[i] = 0;
+        }
+        drops[i]++;
+      }
+    }
+
+    setInterval(drawMatrix, 50);
+
+    // ========== BOOT SEQUENCE ==========
+    async function bootSequence() {
+      const bootText = document.getElementById('boot-text');
+      const progressBar = document.getElementById('progress-bar');
+      const bootScreen = document.getElementById('boot-screen');
+      const gameUI = document.getElementById('game-ui');
+      
+      for (let i = 0; i < bootMessages.length; i++) {
+        const span = document.createElement('span');
+        span.textContent = bootMessages[i];
+        span.style.animationDelay = '0s';
+        bootText.appendChild(span);
+        
+        const progress = ((i + 1) / bootMessages.length) * 100;
+        progressBar.style.width = progress + '%';
+        
+        await sleep(150 + Math.random() * 200);
+      }
+      
+      await sleep(500);
+      bootScreen.classList.add('hidden');
+      gameUI.classList.add('active');
+      
+      initGame();
+      
+      const input = document.getElementById('command-input');
+      input.focus();
+      
+      await sleep(300);
+      addOutput('system', '');
+      addOutput('system', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('system', '║     NEXUS ELITE TERMINAL v4.0 - AGENT ACCESS GRANTED              ║');
+      addOutput('system', '║     Type "help" for commands | "missions" for objectives          ║');
+      addOutput('system', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('system', '');
+      
+      showNotification('SYSTEM', 'Welcome, Agent. Your mission awaits.');
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function initGame() {
+      renderMissions();
+      renderAchievements();
+      renderSkills();
+      renderInventory();
+      updateUI();
+    }
+
+    // ========== UI UPDATES ==========
+    function updateUI() {
+      document.getElementById('level-display').textContent = gameState.level;
+      document.getElementById('xp-text').textContent = gameState.xp;
+      document.getElementById('xp-max').textContent = gameState.xpToNext;
+      document.getElementById('xp-fill').style.width = (gameState.xp / gameState.xpToNext * 100) + '%';
+      document.getElementById('credits-display').textContent = gameState.credits;
+      document.getElementById('intel-display').textContent = gameState.intel;
+      document.getElementById('energy-display').textContent = gameState.energy;
+      document.getElementById('threats-display').textContent = gameState.threats;
+    }
+
+    function renderMissions() {
+      const list = document.getElementById('mission-list');
+      list.innerHTML = '';
+      
+      missions.forEach(mission => {
+        const progress = Math.min(100, (mission.progress / mission.target) * 100);
+        const completed = mission.progress >= mission.target;
+        
+        const card = document.createElement('div');
+        card.className = 'mission-card' + (completed ? ' completed' : '');
+        card.innerHTML = `
+          <div class="mission-title">${mission.name}</div>
+          <div class="mission-desc">${mission.desc}</div>
+          <div class="mission-reward">+${mission.reward} credits | +${mission.xp} XP</div>
+          <div class="mission-progress">
+            <div class="mission-progress-fill" style="width: ${progress}%"></div>
+          </div>
+        `;
+        
+        if (completed && !mission.claimed) {
+          card.innerHTML += '<div style="color: var(--gold); margin-top: 5px; font-size: 0.7rem;">CLAIMED!</div>';
+          mission.claimed = true;
+          gameState.credits += mission.reward;
+          addXP(mission.xp);
+        }
+        
+        list.appendChild(card);
+      });
+      
+      const completedCount = missions.filter(m => m.progress >= m.target).length;
+      document.getElementById('mission-count').textContent = `${completedCount}/${missions.length}`;
+    }
+
+    function renderAchievements() {
+      const list = document.getElementById('achievement-list');
+      list.innerHTML = '';
+      
+      achievements.forEach(ach => {
+        const unlocked = gameState.achievements[ach.id];
+        const item = document.createElement('div');
+        item.className = 'achievement-item' + (unlocked ? ' unlocked' : '');
+        item.innerHTML = `
+          <div class="achievement-icon">${ach.icon}</div>
+          <div class="achievement-info">
+            <div class="achievement-name">${ach.name}</div>
+            <div class="achievement-desc">${ach.desc}</div>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+      
+      const unlockedCount = Object.keys(gameState.achievements).length;
+      document.getElementById('achievement-count').textContent = `${unlockedCount}/${achievements.length}`;
+    }
+
+    function renderSkills() {
+      const list = document.getElementById('skills-list');
+      list.innerHTML = '';
+      
+      skills.forEach(skill => {
+        const item = document.createElement('div');
+        item.className = 'skill-item';
+        item.innerHTML = `
+          <div class="skill-header">
+            <span class="skill-name">${skill.name}</span>
+            <span class="skill-level">LV ${skill.level}</span>
+          </div>
+          <div class="skill-bar">
+            <div class="skill-fill" style="width: ${(skill.xp / (skill.level * 50)) * 100}%"></div>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function renderInventory() {
+      const list = document.getElementById('inventory-list');
+      list.innerHTML = '';
+      
+      if (gameState.inventory.length === 0) {
+        list.innerHTML = '<div style="color: rgba(0, 255, 65, 0.4); font-size: 0.7rem; padding: 10px;">Empty</div>';
+        return;
+      }
+      
+      gameState.inventory.forEach((item, i) => {
+        const div = document.createElement('div');
+        div.className = 'mission-card';
+        div.innerHTML = `
+          <div class="mission-title">${item.name}</div>
+          <div class="mission-desc">${item.desc}</div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    // ========== XP & LEVELING ==========
+    function addXP(amount) {
+      gameState.xp += amount;
+      
+      while (gameState.xp >= gameState.xpToNext) {
+        gameState.xp -= gameState.xpToNext;
+        gameState.level++;
+        gameState.xpToNext = Math.floor(gameState.xpToNext * 1.5);
+        gameState.maxEnergy += 10;
+        gameState.energy = gameState.maxEnergy;
+        
+        showNotification('LEVEL UP!', `You reached level ${gameState.level}!`, 'level-up');
+        triggerExplosion();
+        
+        checkAchievement('level_5', gameState.level >= 5);
+        checkAchievement('legend', gameState.level >= 10);
+        updateMissionProgress('level', gameState.level);
+      }
+      
+      updateUI();
+    }
+
+    function addCredits(amount) {
+      gameState.credits += amount;
+      updateUI();
+      checkAchievement('rich', gameState.credits >= 1000);
+    }
+
+    function addIntel(amount) {
+      gameState.intel += amount;
+      updateUI();
+      checkAchievement('collector', gameState.intel >= 100);
+    }
+
+    function useEnergy(amount) {
+      if (gameState.energy < amount) {
+        addOutput('error', '[ERROR] Not enough energy! Wait for recharge.');
+        return false;
+      }
+      gameState.energy = Math.max(0, gameState.energy - amount);
+      updateUI();
+      return true;
+    }
+
+    function checkAchievement(id, condition) {
+      if (condition && !gameState.achievements[id]) {
+        gameState.achievements[id] = true;
+        const ach = achievements.find(a => a.id === id);
+        if (ach) {
+          showNotification('ACHIEVEMENT UNLOCKED', `${ach.icon} ${ach.name}`, 'achievement');
+          addCredits(25);
+        }
+        renderAchievements();
+      }
+    }
+
+    function updateMissionProgress(type, value) {
+      missions.forEach(mission => {
+        if (mission.type === type && mission.progress < mission.target) {
+          if (type === 'level') {
+            mission.progress = value;
+          } else {
+            mission.progress++;
+          }
+        }
+      });
+      renderMissions();
+    }
+
+    // ========== NOTIFICATIONS ==========
+    function showNotification(title, message, type = '') {
+      const container = document.getElementById('notifications');
+      const notif = document.createElement('div');
+      notif.className = 'notification ' + type;
+      notif.innerHTML = `
+        <div class="notification-title">${title}</div>
+        <div class="notification-message">${message}</div>
+      `;
+      container.appendChild(notif);
+      
+      setTimeout(() => notif.remove(), 5000);
+    }
+
+    // ========== TERMINAL OUTPUT ==========
+    function addOutput(type, text) {
+      const output = document.getElementById('terminal-output');
+      const line = document.createElement('div');
+      line.className = 'output-line ' + type;
+      line.innerHTML = text;
+      output.appendChild(line);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    async function typeOutput(type, text, delay = 15) {
+      const output = document.getElementById('terminal-output');
+      const line = document.createElement('div');
+      line.className = 'output-line ' + type;
+      output.appendChild(line);
+      
+      for (let char of text) {
+        line.textContent += char;
+        output.scrollTop = output.scrollHeight;
+        await sleep(delay);
+      }
+    }
+
+    // ========== COMMANDS ==========
+    function showHelp() {
+      addOutput('success', '');
+      addOutput('success', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('success', '║                     NEXUS COMMAND REFERENCE                        ║');
+      addOutput('success', '╠════════════════════════════════════════════════════════════════════╣');
+      addOutput('info', '║  MISSIONS                                                          ║');
+      addOutput('info', '║  hack       - Execute hack sequence (mini-game)      -10 energy   ║');
+      addOutput('info', '║  password   - Crack password (mini-game)             -5 energy    ║');
+      addOutput('info', '║  firewall   - Bypass firewall (timing game)          -8 energy    ║');
+      addOutput('info', '║  boss       - Engage counter-hacker (battle)         -20 energy   ║');
+      addOutput('info', '║                                                                    ║');
+      addOutput('info', '║  INTELLIGENCE                                                      ║');
+      addOutput('info', '║  scan       - Port scan target                      -3 energy    ║');
+      addOutput('info', '║  trace      - Trace IP location                     -5 energy    ║');
+      addOutput('info', '║  infiltrate - Infiltrate secure system               -15 energy   ║');
+      addOutput('info', '║  decode     - Decode encrypted file                  -10 energy   ║');
+      addOutput('info', '║  decrypt    - Decrypt secure data                    -12 energy   ║');
+      addOutput('info', '║  locate     - Geolocate target                       -7 energy    ║');
+      addOutput('info', '║  breach     - Breach security system                 -18 energy   ║');
+      addOutput('info', '║                                                                    ║');
+      addOutput('info', '║  SYSTEM                                                            ║');
+      addOutput('info', '║  map        - Global network visualization                        ║');
+      addOutput('info', '║  status     - System status report                                ║');
+      addOutput('info', '║  skills     - View skill progression                              ║');
+      addOutput('info', '║  missions   - View active missions                                ║');
+      addOutput('info', '║  inventory  - View collected items                                ║');
+      addOutput('info', '║  shop       - Purchase upgrades                                   ║');
+      addOutput('info', '║  matrix     - Toggle matrix effect                                ║');
+      addOutput('info', '║  clear      - Clear terminal                                      ║');
+      addOutput('info', '║  save       - Save progress                                       ║');
+      addOutput('success', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('success', '');
+    }
+
+    async function startHack() {
+      if (!useEnergy(10)) return;
+      
+      document.body.classList.add('glitch-effect');
+      setTimeout(() => document.body.classList.remove('glitch-effect'), 300);
+      
+      addOutput('warning', '[HACK] Initiating quantum hack sequence...');
+      await sleep(400);
+      
+      for (let i = 0; i < 5; i++) {
+        const response = hackResponses[Math.floor(Math.random() * hackResponses.length)];
+        addOutput('info', `[HACK] ${response}`);
+        await sleep(200 + Math.random() * 300);
+      }
+      
+      const success = Math.random() > 0.2;
+      
+      if (success) {
+        const credits = 20 + Math.floor(Math.random() * 30);
+        const intel = 5 + Math.floor(Math.random() * 10);
+        
+        addOutput('success', '[HACK] ACCESS GRANTED - System compromised');
+        addOutput('gold', `[HACK] Loot: +${credits} credits, +${intel} intel`);
+        
+        addCredits(credits);
+        addIntel(intel);
+        
+        gameState.hacksCompleted++;
+        updateMissionProgress('hack', 1);
+        checkAchievement('first_hack', gameState.hacksCompleted >= 1);
+        checkAchievement('hacker_10', gameState.hacksCompleted >= 10);
+        
+        skills[0].xp += 10;
+        if (skills[0].xp >= skills[0].level * 50) {
+          skills[0].xp = 0;
+          skills[0].level++;
+          showNotification('SKILL UP!', `Hacking is now level ${skills[0].level}!`);
+        }
+        renderSkills();
+      } else {
+        addOutput('error', '[HACK] TRACE DETECTED - Connection aborted');
+        gameState.threats++;
+        updateUI();
+      }
+    }
+
+    async function portScan() {
+      if (!useEnergy(3)) return;
+      
+      addOutput('warning', '[SCAN] Running comprehensive port analysis...');
+      await sleep(300);
+      
+      const ports = [
+        { port: 21, service: 'FTP' },
+        { port: 22, service: 'SSH' },
+        { port: 80, service: 'HTTP' },
+        { port: 443, service: 'HTTPS' },
+        { port: 3306, service: 'MySQL' },
+        { port: 8080, service: 'Proxy' }
+      ];
+      
+      for (const p of ports) {
+        const status = Math.random() > 0.5 ? 'OPEN' : 'CLOSED';
+        const color = status === 'OPEN' ? 'success' : 'error';
+        addOutput(color, `[SCAN] Port ${p.port} (${p.service}): ${status}`);
+        await sleep(100);
+      }
+      
+      const intel = 2 + Math.floor(Math.random() * 5);
+      addIntel(intel);
+      addOutput('success', `[SCAN] Analysis complete. +${intel} intel gathered.`);
+    }
+
+    async function traceIP() {
+      if (!useEnergy(5)) return;
+      
+      const ip = `${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+      
+      addOutput('info', `[TRACE] Initiating IP trace: ${ip}`);
+      await sleep(300);
+      
+      const locations = ['New York', 'London', 'Tokyo', 'Berlin', 'Moscow', 'Singapore'];
+      
+      for (let i = 0; i < 5; i++) {
+        const hop = locations[Math.floor(Math.random() * locations.length)];
+        addOutput('success', `[TRACE] Hop ${i + 1}: ${Math.floor(Math.random() * 200)}ms - ${hop}`);
+        await sleep(150);
+      }
+      
+      addOutput('warning', `[TRACE] Target located: ${locations[Math.floor(Math.random() * locations.length)]}`);
+      
+      updateMissionProgress('trace', 1);
+      checkAchievement('stealth', true);
+      
+      skills[1].xp += 8;
+      if (skills[1].xp >= skills[1].level * 50) {
+        skills[1].xp = 0;
+        skills[1].level++;
+        showNotification('SKILL UP!', `Stealth is now level ${skills[1].level}!`);
+      }
+      renderSkills();
+    }
+
+    async function infiltrateSystem() {
+      if (!useEnergy(15)) return;
+      
+      document.body.classList.add('glitch-effect');
+      setTimeout(() => document.body.classList.remove('glitch-effect'), 400);
+      
+      addOutput('error', '[INFILTRATE] Penetrating secure network...');
+      await sleep(400);
+      
+      addOutput('warning', '[INFILTRATE] Bypassing multi-factor authentication...');
+      await sleep(300);
+      
+      addOutput('info', '[INFILTRATE] Injecting kernel module...');
+      await sleep(400);
+      
+      const success = Math.random() > 0.3;
+      
+      if (success) {
+        addOutput('success', '[INFILTRATE] ROOT ACCESS OBTAINED');
+        addOutput('gold', '[INFILTRATE] Files exfiltrated successfully');
+        
+        const credits = 50 + Math.floor(Math.random() * 50);
+        const intel = 15 + Math.floor(Math.random() * 20);
+        
+        addCredits(credits);
+        addIntel(intel);
+        addXP(25);
+        
+        addOutput('gold', `[INFILTRATE] +${credits} credits, +${intel} intel, +25 XP`);
+      } else {
+        addOutput('error', '[INFILTRATE] INTRUSION DETECTED - disconnecting');
+        gameState.threats += 2;
+        updateUI();
+      }
+    }
+
+    async function decodeFile() {
+      if (!useEnergy(10)) return;
+      
+      addOutput('info', '[DECODE] Analyzing file structure...');
+      await sleep(300);
+      
+      addOutput('warning', '[DECODE] Encryption detected: AES-256-GCM');
+      await sleep(200);
+      
+      const code = Array.from({length: 32}, () => '0123456789ABCDEF'[Math.floor(Math.random() * 16)]).join('');
+      addOutput('success', `[DECODE] Key derived: 0x${code}`);
+      await sleep(200);
+      
+      addOutput('success', '[DECODE] File successfully decoded');
+      
+      updateMissionProgress('decrypt', 1);
+      
+      skills[2].xp += 12;
+      if (skills[2].xp >= skills[2].level * 50) {
+        skills[2].xp = 0;
+        skills[2].level++;
+        showNotification('SKILL UP!', `Crypto is now level ${skills[2].level}!`);
+      }
+      renderSkills();
+      
+      addIntel(10);
+      addXP(15);
+    }
+
+    async function decryptData() {
+      if (!useEnergy(12)) return;
+      
+      addOutput('info', '[DECRYPT] Running quantum decryption...');
+      await sleep(400);
+      
+      addOutput('warning', '[DECRYPT] Breaking cipher...');
+      await sleep(300);
+      
+      addOutput('success', '[DECRYPT] Data recovered:');
+      await sleep(100);
+      
+      const files = ['classified_intel.db', 'agent_list.csv', 'operation_plans.pdf'];
+      files.forEach(f => addOutput('info', `>>> ${f}`));
+      
+      updateMissionProgress('decrypt', 1);
+      addIntel(15);
+      addXP(20);
+    }
+
+    async function breachSystem() {
+      if (!useEnergy(18)) return;
+      
+      document.body.classList.add('screen-shake');
+      setTimeout(() => document.body.classList.remove('screen-shake'), 500);
+      
+      addOutput('error', '[BREACH] LAUNCHING ZERO-DAY EXPLOIT...');
+      await sleep(400);
+      
+      const steps = [
+        'Scanning for vulnerabilities...',
+        'Crafting custom payload...',
+        'Exploiting buffer overflow...',
+        'Gaining kernel access...',
+        'Disabling security logging...'
+      ];
+      
+      for (const step of steps) {
+        addOutput('warning', `[BREACH] ${step}`);
+        await sleep(200);
+      }
+      
+      addOutput('success', '[BREACH] SYSTEM BREACH SUCCESSFUL');
+      
+      const credits = 80 + Math.floor(Math.random() * 70);
+      addCredits(credits);
+      addXP(40);
+      
+      addOutput('gold', `[BREACH] +${credits} credits, +40 XP`);
+      
+      triggerExplosion();
+    }
+
+    async function geolocate() {
+      if (!useEnergy(7)) return;
+      
+      addOutput('info', '[LOCATE] Activating satellite uplink...');
+      await sleep(300);
+      
+      const lat = (Math.random() * 180 - 90).toFixed(6);
+      const lng = (Math.random() * 360 - 180).toFixed(6);
+      
+      addOutput('success', `[LOCATE] Coordinates locked: ${lat}, ${lng}`);
+      await sleep(200);
+      
+      addOutput('warning', '[LOCATE] Visual confirmation acquired');
+      
+      addIntel(8);
+      addXP(10);
+    }
+
+    function showMap() {
+      const overlay = document.getElementById('map-overlay');
+      const markers = document.getElementById('map-markers');
+      overlay.classList.add('active');
+      markers.innerHTML = '';
+      
+      const locations = [
+        { x: 20, y: 40, name: 'NYC' },
+        { x: 45, y: 35, name: 'London' },
+        { x: 75, y: 45, name: 'Tokyo' },
+        { x: 30, y: 50, name: 'Moscow' },
+        { x: 80, y: 55, name: 'Sydney' },
+        { x: 50, y: 60, name: 'Mumbai' }
+      ];
+      
+      locations.forEach((loc, i) => {
+        setTimeout(() => {
+          const marker = document.createElement('div');
+          marker.className = 'location-marker';
+          marker.style.left = loc.x + '%';
+          marker.style.top = loc.y + '%';
+          marker.innerHTML = `
+            <div class="marker-dot"></div>
+            <div class="marker-ping"></div>
+            <div class="marker-label">${loc.name}</div>
+          `;
+          markers.appendChild(marker);
+        }, i * 150);
+      });
+      
+      checkAchievement('explorer', true);
+    }
+
+    function closeMap() {
+      document.getElementById('map-overlay').classList.remove('active');
+    }
+
+    function systemStatus() {
+      addOutput('success', '');
+      addOutput('success', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('success', '║                      SYSTEM STATUS REPORT                          ║');
+      addOutput('success', '╠════════════════════════════════════════════════════════════════════╣');
+      addOutput('info', '║  Identity: NEXUS_ELITE_AGENT                                       ║');
+      addOutput('info', '║  Clearance: LEVEL ' + gameState.level.toString().padEnd(43) + '║');
+      addOutput('info', '║  Credits: ' + gameState.credits.toString().padEnd(47) + '║');
+      addOutput('info', '║  Intel Gathered: ' + gameState.intel.toString().padEnd(40) + '║');
+      addOutput('info', '║  Hacks Completed: ' + gameState.hacksCompleted.toString().padEnd(39) + '║');
+      addOutput('info', '║  Threats Detected: ' + gameState.threats.toString().padEnd(38) + '║');
+      addOutput('success', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('success', '');
+    }
+
+    function systemInfo() {
+      addOutput('info', '');
+      addOutput('info', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('info', '║                       HARDWARE SPECS                               ║');
+      addOutput('info', '╠════════════════════════════════════════════════════════════════════╣');
+      addOutput('success', '║  CPU: QUANTUM_CORE X1 @ 8.4GHz                                    ║');
+      addOutput('success', '║  RAM: 128GB NANO_MEMORY                                           ║');
+      addOutput('success', '║  GPU: NEURAL_LINK RTX 9090                                        ║');
+      addOutput('success', '║  NET: DARKNET_BACKBONE 100Gbps                                    ║');
+      addOutput('info', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('info', '');
+    }
+
+    function showWhoami() {
+      addOutput('info', '');
+      addOutput('success', 'USER: nexus_elite_agent');
+      addOutput('success', 'UID: 0 (root)');
+      addOutput('success', 'CLEARANCE: TOP SECRET');
+      addOutput('success', 'SESSION: NXS-' + Date.now().toString(36).toUpperCase());
+      addOutput('info', '');
+    }
+
+    function matrixMode() {
+      const matrixCanvas = document.getElementById('matrix-canvas');
+      const currentOpacity = parseFloat(getComputedStyle(matrixCanvas).opacity);
+      matrixCanvas.style.opacity = currentOpacity < 0.3 ? '0.5' : '0.12';
+      addOutput('success', '[MATRIX] Effect ' + (currentOpacity < 0.3 ? 'ENHANCED' : 'NORMAL'));
+    }
+
+    function clearTerminal() {
+      document.getElementById('terminal-output').innerHTML = '';
+    }
+
+    function showShop() {
+      addOutput('success', '');
+      addOutput('success', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('success', '║                         NEXUS SHOP                                 ║');
+      addOutput('success', '╠════════════════════════════════════════════════════════════════════╣');
+      addOutput('gold', '║  [1] Energy Boost (+50)           - 100 credits                   ║');
+      addOutput('gold', '║  [2] XP Booster (+100)            - 200 credits                   ║');
+      addOutput('gold', '║  [3] Threat Cleaner (-5)          - 150 credits                   ║');
+      addOutput('gold', '║  [4] Stealth Module              - 500 credits                   ║');
+      addOutput('success', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('info', 'Type "buy [number]" to purchase');
+      addOutput('success', '');
+    }
+
+    function showMissions() {
+      addOutput('success', '');
+      addOutput('success', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('success', '║                      ACTIVE MISSIONS                               ║');
+      addOutput('success', '╠════════════════════════════════════════════════════════════════════╣');
+      missions.forEach(m => {
+        const status = m.progress >= m.target ? '[COMPLETE]' : `[${m.progress}/${m.target}]`;
+        addOutput('info', `║  ${m.name.padEnd(20)} ${status.padEnd(15)} +${m.reward}cr ║`);
+      });
+      addOutput('success', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('success', '');
+    }
+
+    function showSkills() {
+      addOutput('success', '');
+      addOutput('success', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('success', '║                        SKILL TREE                                  ║');
+      addOutput('success', '╠════════════════════════════════════════════════════════════════════╣');
+      skills.forEach(s => {
+        const bar = '█'.repeat(Math.floor(s.xp / (s.level * 50) * 10)).padEnd(10, '░');
+        addOutput('info', `║  ${s.name.padEnd(10)} LV ${s.level.toString().padEnd(3)} [${bar}] ║`);
+      });
+      addOutput('success', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('success', '');
+    }
+
+    function showInventory() {
+      addOutput('success', '');
+      addOutput('success', '╔════════════════════════════════════════════════════════════════════╗');
+      addOutput('success', '║                        INVENTORY                                   ║');
+      addOutput('success', '╠════════════════════════════════════════════════════════════════════╣');
+      
+      if (gameState.inventory.length === 0) {
+        addOutput('info', '║  [EMPTY]                                                          ║');
+      } else {
+        gameState.inventory.forEach(item => {
+          addOutput('gold', `║  ${item.name.padEnd(30)} ║`);
+        });
+      }
+      
+      addOutput('success', '╚════════════════════════════════════════════════════════════════════╝');
+      addOutput('success', '');
+    }
+
+    function showEnergy() {
+      addOutput('info', `[ENERGY] ${gameState.energy}/${gameState.maxEnergy}`);
+      if (gameState.energy < gameState.maxEnergy) {
+        const regen = Math.min(5, gameState.maxEnergy - gameState.energy);
+        gameState.energy += regen;
+        addOutput('success', `[ENERGY] Regenerated +${regen} energy`);
+        updateUI();
+      }
+    }
+
+    function saveProgress() {
+      localStorage.setItem('nexus_save', JSON.stringify(gameState));
+      addOutput('success', '[SAVE] Progress saved successfully!');
+      showNotification('SAVED', 'Your progress has been saved.');
+    }
+
+    function exitSystem() {
+      addOutput('warning', '[NEXUS] Terminating session...');
+      saveProgress();
+      setTimeout(() => {
+        location.reload();
+      }, 1500);
+    }
+
+    // ========== MINI GAMES ==========
+    function startPasswordGame() {
+      if (!useEnergy(5)) return;
+      
+      const overlay = document.getElementById('password-game');
+      overlay.classList.add('active');
+      
+      passwordGameState = {
+        index: 0,
+        password: '',
+        target: Array.from({length: 8}, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'[Math.floor(Math.random() * 36)]).join('')
+      };
+      
+      updatePasswordDisplay();
+      startPasswordCrack();
+    }
+
+    function updatePasswordDisplay() {
+      const display = document.getElementById('password-display');
+      let html = '';
+      
+      for (let i = 0; i < passwordGameState.target.length; i++) {
+        const cracked = i < passwordGameState.index;
+        const char = cracked ? passwordGameState.target[i] : (passwordGameState.password[i] || '?');
+        html += `<span class="password-char ${cracked ? 'cracked' : ''}">${char}</span>`;
+      }
+      
+      display.innerHTML = html;
+      document.getElementById('crack-progress').style.width = (passwordGameState.index / passwordGameState.target.length * 100) + '%';
+    }
+
+    let passwordInterval = null;
+    function startPasswordCrack() {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      
+      passwordInterval = setInterval(() => {
+        if (passwordGameState.index >= passwordGameState.target.length) {
+          clearInterval(passwordInterval);
+          return;
+        }
+        
+        passwordGameState.password = '';
+        for (let i = 0; i < passwordGameState.target.length; i++) {
+          if (i < passwordGameState.index) {
+            passwordGameState.password += passwordGameState.target[i];
+          } else if (i === passwordGameState.index) {
+            passwordGameState.password += chars[Math.floor(Math.random() * chars.length)];
+          } else {
+            passwordGameState.password += '?';
+          }
+        }
+        
+        updatePasswordDisplay();
+      }, 50);
+    }
+
+    document.getElementById('crack-btn').addEventListener('click', () => {
+      if (passwordGameState.index < passwordGameState.target.length) {
+        passwordGameState.index++;
+        updatePasswordDisplay();
+        
+        if (passwordGameState.index >= passwordGameState.target.length) {
+          clearInterval(passwordInterval);
+          
+          setTimeout(() => {
+            document.getElementById('password-game').classList.remove('active');
+            addOutput('success', '[PASSWORD] Password cracked: ' + passwordGameState.target);
+            
+            addCredits(30);
+            addIntel(10);
+            addXP(20);
+            
+            updateMissionProgress('decrypt', 1);
+            checkAchievement('password_pro', true);
+            
+            triggerExplosion();
+          }, 500);
+        }
+      }
+    });
+
+    document.getElementById('exit-crack').addEventListener('click', () => {
+      clearInterval(passwordInterval);
+      document.getElementById('password-game').classList.remove('active');
+      addOutput('error', '[PASSWORD] Crack aborted');
+    });
+
+    // Timing Game
+    function startFirewallGame() {
+      if (!useEnergy(8)) return;
+      
+      const overlay = document.getElementById('timing-game');
+      overlay.classList.add('active');
+      
+      timingGameState = {
+        active: true,
+        position: 0,
+        speed: 2 + Math.random() * 2,
+        hits: 0,
+        target: 5
+      };
+      
+      const zone = document.getElementById('timing-zone');
+      const start = 30 + Math.random() * 40;
+      zone.style.left = start + '%';
+      zone.style.width = '15%';
+      
+      document.getElementById('timing-progress').style.width = '0%';
+      
+      runTimingGame();
+    }
+
+    function runTimingGame() {
+      const marker = document.getElementById('timing-marker');
+      
+      function animate() {
+        if (!timingGameState.active) return;
+        
+        timingGameState.position += timingGameState.speed;
+        if (timingGameState.position > 100) timingGameState.position = 0;
+        
+        marker.style.left = timingGameState.position + '%';
+        
+        requestAnimationFrame(animate);
+      }
+      
+      animate();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && timingGameState.active) {
+        e.preventDefault();
+        
+        const zone = document.getElementById('timing-zone');
+        const zoneStart = parseFloat(zone.style.left);
+        const zoneWidth = parseFloat(zone.style.width);
+        const zoneEnd = zoneStart + zoneWidth;
+        
+        if (timingGameState.position >= zoneStart && timingGameState.position <= zoneEnd) {
+          timingGameState.hits++;
+          document.getElementById('timing-progress').style.width = (timingGameState.hits / timingGameState.target * 100) + '%';
+          
+          // Move zone
+          zone.style.left = (20 + Math.random() * 60) + '%';
+          timingGameState.speed = 2 + Math.random() * 3;
+          
+          if (timingGameState.hits >= timingGameState.target) {
+            timingGameState.active = false;
+            document.getElementById('timing-game').classList.remove('active');
+            
+            addOutput('success', '[FIREWALL] Firewall bypassed successfully!');
+            addCredits(40);
+            addXP(30);
+            
+            updateMissionProgress('firewall', 1);
+            checkAchievement('firewall_king', true);
+          }
+        } else {
+          addOutput('error', '[FIREWALL] Detection triggered! Resetting...');
+          timingGameState.hits = Math.max(0, timingGameState.hits - 1);
+          document.getElementById('timing-progress').style.width = (timingGameState.hits / timingGameState.target * 100) + '%';
+        }
+      }
+    });
+
+    document.getElementById('exit-timing').addEventListener('click', () => {
+      timingGameState.active = false;
+      document.getElementById('timing-game').classList.remove('active');
+      addOutput('error', '[FIREWALL] Bypass aborted');
+    });
+
+    // Boss Battle
+    function startBossBattle() {
+      if (!useEnergy(20)) return;
+      
+      const overlay = document.getElementById('boss-battle');
+      overlay.classList.add('active');
+      
+      bossState = {
+        health: 100,
+        maxHealth: 100 + gameState.level * 20,
+        name: bossNames[Math.floor(Math.random() * bossNames.length)],
+        attacks: 0
+      };
+      
+      document.getElementById('boss-name').textContent = bossState.name;
+      document.getElementById('boss-health').style.width = '100%';
+      document.getElementById('attack-log').innerHTML = '<div style="color: var(--red)">COUNTER-HACK DETECTED! Enemy engaged!</div>';
+      
+      // Boss attacks periodically
+      window.bossAttackInterval = setInterval(() => {
+        if (bossState.health > 0) {
+          bossAttack();
+        }
+      }, 3000);
+    }
+
+    function bossAttack() {
+      const log = document.getElementById('attack-log');
+      const damage = 5 + Math.floor(Math.random() * 10);
+      
+      log.innerHTML += `<div style="color: var(--red)">[ENEMY] ${bossState.name} attacks for ${damage} damage!</div>`;
+      log.scrollTop = log.scrollHeight;
+      
+      document.body.classList.add('screen-shake');
+      setTimeout(() => document.body.classList.remove('screen-shake'), 300);
+    }
+
+    document.getElementById('attack-btn').addEventListener('click', () => {
+      const damage = 10 + Math.floor(Math.random() * 15) + skills[3].level * 2;
+      bossState.health -= damage;
+      bossState.attacks++;
+      
+      document.getElementById('boss-health').style.width = Math.max(0, bossState.health / bossState.maxHealth * 100) + '%';
+      
+      const log = document.getElementById('attack-log');
+      log.innerHTML += `<div style="color: var(--terminal-green)">[YOU] Exploit deployed! -${damage} damage</div>`;
+      log.scrollTop = log.scrollHeight;
+      
+      if (bossState.health <= 0) {
+        clearInterval(window.bossAttackInterval);
+        document.getElementById('boss-battle').classList.remove('active');
+        
+        const credits = 100 + Math.floor(Math.random() * 100);
+        const xp = 50 + bossState.attacks * 5;
+        
+        addOutput('success', `[BOSS] ${bossState.name} DEFEATED!`);
+        addOutput('gold', `[BOSS] Rewards: +${credits} credits, +${xp} XP`);
+        
+        addCredits(credits);
+        addXP(xp);
+        
+        gameState.bossDefeated++;
+        checkAchievement('first_boss', true);
+        
+        skills[3].xp += 20;
+        if (skills[3].xp >= skills[3].level * 50) {
+          skills[3].xp = 0;
+          skills[3].level++;
+          showNotification('SKILL UP!', `Combat is now level ${skills[3].level}!`);
+        }
+        renderSkills();
+        
+        triggerExplosion();
+      }
+    });
+
+    document.getElementById('defend-btn').addEventListener('click', () => {
+      const log = document.getElementById('attack-log');
+      log.innerHTML += `<div style="color: var(--cyan)">[YOU] Shield activated! Next attack blocked.</div>`;
+      log.scrollTop = log.scrollHeight;
+    });
+
+    document.getElementById('flee-btn').addEventListener('click', () => {
+      clearInterval(window.bossAttackInterval);
+      document.getElementById('boss-battle').classList.remove('active');
+      addOutput('warning', '[BOSS] Disconnected from enemy system');
+    });
+
+    // ========== EFFECTS ==========
+    function triggerExplosion() {
+      const explosion = document.getElementById('explosion');
+      explosion.classList.add('active');
+      setTimeout(() => explosion.classList.remove('active'), 800);
+    }
+
+    // ========== COMMAND INPUT ==========
+    const commandInput = document.getElementById('command-input');
+
+    commandInput.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        const cmd = commandInput.value.trim().toLowerCase();
+        const args = cmd.split(' ');
+        const mainCmd = args[0];
+        
+        if (cmd) {
+          commandHistory.push(cmd);
+          historyIndex = commandHistory.length;
+          
+          addOutput('command', commandInput.value);
+          commandInput.value = '';
+          
+          // Handle buy command
+          if (mainCmd === 'buy' && args[1]) {
+            handleBuy(args[1]);
+          } else if (commands[mainCmd]) {
+            gameState.commandsUsed++;
+            await commands[mainCmd]();
+          } else if (mainCmd) {
+            addOutput('error', `Unknown command: ${mainCmd}`);
+            addOutput('info', 'Type "help" for available commands');
+          }
+          
+          addOutput('', '');
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (historyIndex > 0) {
+          historyIndex--;
+          commandInput.value = commandHistory[historyIndex];
+        }
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (historyIndex < commandHistory.length - 1) {
+          historyIndex++;
+          commandInput.value = commandHistory[historyIndex];
+        } else {
+          historyIndex = commandHistory.length;
+          commandInput.value = '';
+        }
+      } else if (e.key === 'Escape') {
+        closeMap();
+      }
+    });
+
+    function handleBuy(item) {
+      const prices = {
+        '1': { cost: 100, action: () => { gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + 50); } },
+        '2': { cost: 200, action: () => { addXP(100); } },
+        '3': { cost: 150, action: () => { gameState.threats = Math.max(0, gameState.threats - 5); } },
+        '4': { cost: 500, action: () => { gameState.inventory.push({ name: 'Stealth Module', desc: '+10% stealth' }); } }
+      };
+      
+      if (prices[item]) {
+        if (gameState.credits >= prices[item].cost) {
+          gameState.credits -= prices[item].cost;
+          prices[item].action();
+          addOutput('success', `[SHOP] Purchase successful! -${prices[item].cost} credits`);
+          updateUI();
+          renderInventory();
+        } else {
+          addOutput('error', '[SHOP] Insufficient credits!');
+        }
+      }
+    }
+
+    // Tab handling
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        
+        // Handle tab content switching here if needed
+      });
+    });
+
+    // Focus input on click
+    document.getElementById('terminal-container').addEventListener('click', () => {
+      commandInput.focus();
+    });
+
+    // ESC handler
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMap();
+      }
+    });
+
+    // Energy regeneration
+    setInterval(() => {
+      if (gameState.energy < gameState.maxEnergy) {
+        gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + 1);
+        updateUI();
+      }
+    }, 3000);
+
+    // Load saved game
+    const savedGame = localStorage.getItem('nexus_save');
+    if (savedGame) {
+      try {
+        const loaded = JSON.parse(savedGame);
+        Object.assign(gameState, loaded);
+      } catch (e) {
+        console.log('Could not load save');
+      }
+    }
+
+    // Start boot
+    bootSequence();
+  </script>
+</body>
+</html>
